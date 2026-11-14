@@ -1,4 +1,5 @@
-# main.py -- 起動するたびに sfl.bin を取りに行き、変化があれば描き直して寝る。
+# main.py -- 起動するたびに sfl.bin を取りに行き、変化があれば描き直して待つ。
+#            待ち終わったらリセットして最初からやり直す。
 #
 # 前提:
 #   epd4in2.py   Waveshare の Pico-ePaper-4.2.py をリネームしたもの
@@ -136,7 +137,11 @@ def show(data):
 
 # ---------------------------------------------------------------- 本体
 
+RETRY_MINUTES = 10        # 取得に失敗したときは早めにやり直す
+
+
 def run():
+    """取得できたら True。失敗したら False(画面には触らない)"""
     wlan = None
     try:
         wlan = wifi_connect()
@@ -144,7 +149,7 @@ def run():
     except Exception as e:
         log("取得に失敗: {}: {}".format(type(e).__name__, e))
         log("画面はそのままにして寝る")
-        return
+        return False
     finally:
         if wlan:
             wifi_off(wlan)
@@ -152,22 +157,27 @@ def run():
     fp = fingerprint(data)
     if unchanged(fp):
         log("前回と同じ内容。リフレッシュを省略")
-        return
+        return True
 
     gc.collect()
     show(data)
     remember(fp)
+    return True
 
 
-def sleep_and_restart():
-    ms = int(config.SLEEP_MINUTES) * 60 * 1000
-    log("{} 分スリープ".format(config.SLEEP_MINUTES))
-    machine.deepsleep(ms)   # 復帰時はリセットされ main.py が再実行される
+def sleep_and_restart(minutes):
+    # Pico 2 W では deepsleep からタイマーで起きてこなかった(2026-11)。
+    # USB 給電なら節電の差も小さいので、普通に待ってからリセットする。
+    # 待っている間も USB が生きているので、Thonny の停止ボタンで割り込める。
+    log("{} 分待機".format(minutes))
+    time.sleep(int(minutes) * 60)
+    machine.reset()         # main.py が最初から再実行される
 
 
 if __name__ == "__main__":
+    ok = False
     try:
-        run()
+        ok = run()
     except Exception as e:
         log("想定外のエラー: {}: {}".format(type(e).__name__, e))
-    sleep_and_restart()
+    sleep_and_restart(config.SLEEP_MINUTES if ok else RETRY_MINUTES)

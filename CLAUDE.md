@@ -23,8 +23,12 @@ Waveshare Pico-ePaper-4.2 (400×300 白黒) に自動表示する。
 - `rp2.country("JP")` と `wlan.config(pm=0xa11140)`（省電力オフ）を main.py に入れてある。
   status=1 のまま止まる症状への対策
 - `config.py` は gitignore 対象（WiFi パスワード入り）。雛形は `config.example.py`
-- 動作中の Pico に入るには、USB 挿し直し直後の約10秒以内に Thonny の停止ボタンを連打。
-  入れたら `os.rename('main.py', 'app.py')` → `import app; app.run()` で眠らずに試せる
+- **deepsleep はやめた（2026-11-14）。** Pico 2 W では deepsleep(6時間) から
+  タイマーで起きてこず、11/10 以降画面が止まった。今は `time.sleep()` で待って
+  `machine.reset()`。取得失敗時は10分後に再試行。電池駆動にするときは要再検討
+  （TPL5110 で物理的に電源を切る案なら deepsleep 不要）
+- 待機中も USB が生きているので、Thonny の停止ボタンでいつでも割り込める。
+  `os.rename('main.py', 'app.py')` → `import app; app.run()` で1回だけ試せる
   （`import app` は2回目以降読み直さないので、変更後は `machine.soft_reset()` を挟む）
 
 ## git まわりのメモ
